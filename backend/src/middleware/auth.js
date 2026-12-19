@@ -9,7 +9,10 @@ const auth = (req, res, next) => {
       return next();
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_super_secret_jwt_key');
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({ error: 'Authentication is not configured on this server.' });
+    }
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
     next();
   } catch (error) {
