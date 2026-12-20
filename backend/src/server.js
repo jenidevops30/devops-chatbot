@@ -72,6 +72,10 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
 
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ error: 'Authentication is not configured on this server.' });
+  }
+
   try {
     const [rows] = await pool.query('SELECT * FROM users WHERE username = ?', [username]);
     const user = rows[0];
