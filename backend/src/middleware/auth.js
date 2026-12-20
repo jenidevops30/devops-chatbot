@@ -1,24 +1,25 @@
 const jwt = require('jsonwebtoken');
 
 const auth = (req, res, next) => {
+  const token = req.header('Authorization')?.replace(/^Bearer\s+/i, '');
+
+  if (!token) {
+    // Allow routes that support guest access to continue without a user.
+    return next();
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ error: 'Authentication is not configured on this server.' });
+  }
+
   try {
-    const token = req.header('Authorization')?.replace('Bearer ', '');
-
-    if (!token) {
-      // Allow request to continue without user object
-      return next();
-    }
-
-    if (!process.env.JWT_SECRET) {
-      return res.status(503).json({ error: 'Authentication is not configured on this server.' });
-    }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    next();
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    return next();
   } catch (error) {
-    // If token is invalid, we still allow the request but without a user object
-    // (The chat route will handle whether to block based on guestId)
-    next();
+    if (error.name === 'TokenExpiredError' || error.name === 'JsonWebTokenError' || error.name === 'NotBeforeError') {
+      return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+    }
+    return next(error);
   }
 };
 
