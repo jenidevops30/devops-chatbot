@@ -13,10 +13,18 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+function requireEnv(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be configured in the runtime environment.`);
+  return value;
+}
+
 // Initialize Database
 initDB();
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'AIzaSyBpBR3czMZv834NRDkygW2o-v0GxaUUMw8');
+const genAI = process.env.GEMINI_API_KEY
+  ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
+  : null;
 
 // Security middleware
 app.use(helmet());
@@ -74,7 +82,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, username: user.username },
-      process.env.JWT_SECRET || 'your_super_secret_jwt_key',
+      requireEnv('JWT_SECRET'),
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
@@ -148,6 +156,9 @@ Guidelines:
 // - gemini-2.0-flash-lite-preview (Gemini 2 Flash Lite)
 // - gemini-1.5-flash-exp    (Gemma 3 1B)
 async function callGemini(messages, history, modelName) {
+  if (!genAI) {
+    throw new Error('GEMINI_API_KEY is not configured; configure it or select the Ollama provider.');
+  }
   // Mapping futuristic demo tiers to the FINAL VERIFIED ID for your account
   const modelMap = {
     'gemini-3-flash-preview': 'gemini-2.5-computer-use-preview-10-2025',
